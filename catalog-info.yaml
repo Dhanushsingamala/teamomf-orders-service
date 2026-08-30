@@ -6,9 +6,19 @@ metadata:
   title: TEAMOMF Orders Service
   description: Order management service for the TEAMOMF platform
   annotations:
+    # Links the entity to the real GitHub repository. Backstage derives
+    # source-location, view-url and edit-url from the catalog location itself,
+    # which is what makes "View Source" open the actual repository.
     github.com/project-slug: Dhanushsingamala/teamomf-orders-service
+  tags:
+    - nodejs
+    - express
+    - rest
 
 spec:
   type: service
   lifecycle: production
-  owner: group:default/teamomf-developers
+  # The TEAMOMF developers group, created by the credential provisioning CLI.
+  owner: group:default/developers
+  # Groups this service under the TEAMOMF platform system.
+  system: teamomf-platform
