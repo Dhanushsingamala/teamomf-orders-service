@@ -1,25 +1,23 @@
-const express = require('express');
+'use strict';
 
-const app = express();
-const port = process.env.PORT || 4000;
+const { createApp } = require('./app');
 
-app.use(express.json());
+const port = Number(process.env.PORT) || 4000;
+const app = createApp();
 
-app.get('/health', (req, res) => {
-  res.json({
-    service: 'teamomf-orders-service',
-    status: 'healthy',
-    timestamp: new Date().toISOString()
-  });
+const server = app.listen(port, () => {
+  // eslint-disable-next-line no-console
+  console.log(`Orders service listening on port ${port}`);
 });
 
-app.get('/orders', (req, res) => {
-  res.json({
-    service: 'orders',
-    message: 'Orders API is running'
-  });
-});
+/** Let in-flight requests finish before exiting. */
+function shutdown(signal) {
+  // eslint-disable-next-line no-console
+  console.log(`Received ${signal}, shutting down`);
+  server.close(() => process.exit(0));
+}
 
-app.listen(port, () => {
-  console.log(`Orders service running on port ${port}`);
-});
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+module.exports = { server };

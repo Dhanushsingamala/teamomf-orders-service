@@ -1,16 +1,25 @@
 {
   "name": "teamomf-orders-service",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Order management service for the TEAMOMF platform",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test \"test/**/*.test.js\""
   },
-  "keywords": [],
+  "keywords": [
+    "teamomf",
+    "orders",
+    "rest",
+    "express"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "express": "^5.2.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,0 +1,479 @@
+openapi: 3.0.3
+
+info:
+  title: TEAMOMF Orders Service
+  description: |
+    Order management service for the TEAMOMF platform.
+
+    Orders are held in an in-memory runtime store, so the collection starts
+    empty on every boot and contains only orders created through this API.
+  version: 1.0.0
+  license:
+    name: ISC
+
+servers:
+  - url: http://localhost:4000
+    description: Local development
+
+tags:
+  - name: Orders
+    description: Create and manage customer orders
+  - name: System
+    description: Health, metrics and the API contract
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness and readiness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: The service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /metrics:
+    get:
+      tags: [System]
+      summary: Runtime counters for this process
+      description: |
+        Request counters, order counts by status, and process statistics.
+        All values are measured at runtime; a freshly started service
+        reports zeros.
+      operationId: getMetrics
+      responses:
+        '200':
+          description: Current metrics snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metrics'
+
+  /openapi.yaml:
+    get:
+      tags: [System]
+      summary: This OpenAPI document
+      operationId: getOpenApiSpec
+      responses:
+        '200':
+          description: The OpenAPI specification
+          content:
+            application/yaml:
+              schema:
+                type: string
+
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List orders
+      operationId: listOrders
+      parameters:
+        - name: status
+          in: query
+          description: Return only orders in this status
+          required: false
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+        - name: limit
+          in: query
+          description: Maximum number of orders to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of orders to skip
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: A page of orders, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+    post:
+      tags: [Orders]
+      summary: Create an order
+      description: |
+        The server generates `id`, `totalAmount`, `createdAt` and `updatedAt`.
+        New orders always start in the `pending` status; `status` may not be
+        supplied on creation.
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: The created order
+          headers:
+            Location:
+              description: Path of the created order
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /orders/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Order identifier
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      tags: [Orders]
+      summary: Fetch a single order
+      operationId: getOrderById
+      responses:
+        '200':
+          description: The requested order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Orders]
+      summary: Update an order
+      description: |
+        Supply at least one of `customer`, `items`, `currency` or `status`.
+
+        Contents (`customer`, `items`, `currency`) may only be changed while
+        the order is still `pending`. Status changes must follow the allowed
+        transitions; anything else returns 409.
+      operationId: updateOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderRequest'
+      responses:
+        '200':
+          description: The updated order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      tags: [Orders]
+      summary: Delete an order
+      description: Orders that are `shipped` or `delivered` cannot be deleted.
+      operationId: deleteOrder
+      responses:
+        '204':
+          description: The order was deleted
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  responses:
+    ValidationError:
+      description: The request was rejected by validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No such resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The request conflicts with the current state of the order
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    OrderStatus:
+      type: string
+      description: |
+        Order lifecycle state. Allowed transitions:
+
+        - `pending` to `confirmed` or `cancelled`
+        - `confirmed` to `shipped` or `cancelled`
+        - `shipped` to `delivered`
+        - `delivered` and `cancelled` are final
+      enum: [pending, confirmed, shipped, delivered, cancelled]
+
+    Customer:
+      type: object
+      required: [name, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+
+    OrderItemInput:
+      type: object
+      required: [sku, name, quantity, unitPrice]
+      properties:
+        sku:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        unitPrice:
+          type: number
+          minimum: 0
+          maximum: 1000000
+          multipleOf: 0.01
+          description: Price per unit, at most 2 decimal places
+
+    OrderItem:
+      allOf:
+        - $ref: '#/components/schemas/OrderItemInput'
+        - type: object
+          required: [lineTotal]
+          properties:
+            lineTotal:
+              type: number
+              readOnly: true
+              description: quantity multiplied by unitPrice, computed by the server
+
+    Order:
+      type: object
+      required:
+        - id
+        - customer
+        - items
+        - currency
+        - totalAmount
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          $ref: '#/components/schemas/Customer'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 currency code
+        totalAmount:
+          type: number
+          readOnly: true
+          description: Sum of all line totals, computed by the server
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    CreateOrderRequest:
+      type: object
+      required: [customer, items, currency]
+      additionalProperties: false
+      properties:
+        customer:
+          $ref: '#/components/schemas/Customer'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrderItemInput'
+        currency:
+          type: string
+          pattern: '^[A-Za-z]{3}$'
+          description: ISO 4217 code. Normalised to uppercase by the server.
+
+    UpdateOrderRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      description: At least one property must be supplied.
+      properties:
+        customer:
+          $ref: '#/components/schemas/Customer'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrderItemInput'
+        currency:
+          type: string
+          pattern: '^[A-Za-z]{3}$'
+          description: ISO 4217 code. Normalised to uppercase by the server.
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+
+    OrderPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        total:
+          type: integer
+          description: Total number of orders matching the filter
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable error code
+              enum:
+                - VALIDATION_ERROR
+                - INVALID_JSON
+                - NOT_FOUND
+                - ORDER_NOT_EDITABLE
+                - ORDER_NOT_DELETABLE
+                - INVALID_STATUS_TRANSITION
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              description: Field-level problems, present on validation errors
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+    Health:
+      type: object
+      required: [service, status, version, timestamp]
+      properties:
+        service:
+          type: string
+        status:
+          type: string
+          enum: [healthy]
+        version:
+          type: string
+        uptimeSeconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    Metrics:
+      type: object
+      required: [service, requests, orders, process, timestamp]
+      properties:
+        service:
+          type: string
+        uptimeSeconds:
+          type: integer
+        requests:
+          type: object
+          properties:
+            total:
+              type: integer
+            byStatusClass:
+              type: object
+              additionalProperties:
+                type: integer
+            byRoute:
+              type: object
+              additionalProperties:
+                type: integer
+        orders:
+          type: object
+          properties:
+            total:
+              type: integer
+            byStatus:
+              type: object
+              additionalProperties:
+                type: integer
+        process:
+          type: object
+          properties:
+            uptimeSeconds:
+              type: integer
+            memoryUsageBytes:
+              type: object
+              properties:
+                rss:
+                  type: integer
+                heapTotal:
+                  type: integer
+                heapUsed:
+                  type: integer
+            nodeVersion:
+              type: string
+        timestamp:
+          type: string
+          format: date-time
