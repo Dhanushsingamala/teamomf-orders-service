@@ -1,0 +1,14 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+
+metadata:
+  name: teamomf-orders-service
+  title: TEAMOMF Orders Service
+  description: Order management service for the TEAMOMF platform
+  annotations:
+    github.com/project-slug: Dhanushsingamala/teamomf-orders-service
+
+spec:
+  type: service
+  lifecycle: production
+  owner: teamomf-developers
