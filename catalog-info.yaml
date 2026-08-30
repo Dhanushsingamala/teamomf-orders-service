@@ -22,3 +22,35 @@ spec:
   owner: group:default/developers
   # Groups this service under the TEAMOMF platform system.
   system: teamomf-platform
+  # The REST API this service implements, defined below in this same file.
+  providesApis:
+    - teamomf-orders-api
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+
+metadata:
+  name: teamomf-orders-api
+  title: TEAMOMF Orders API
+  description: >-
+    REST API for creating and managing TEAMOMF customer orders, including the
+    order lifecycle from pending through to delivered or cancelled. Implemented
+    by the TEAMOMF Orders Service.
+  annotations:
+    github.com/project-slug: Dhanushsingamala/teamomf-orders-service
+  tags:
+    - rest
+    - openapi
+
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:default/developers
+  system: teamomf-platform
+  # The definition is pulled from the real openapi.yaml in this repository
+  # rather than duplicated here, so the catalog can never drift from the
+  # specification the service actually ships. Backstage's $text placeholder
+  # resolver fetches the file through the configured GitHub integration.
+  definition:
+    $text: https://github.com/Dhanushsingamala/teamomf-orders-service/blob/master/openapi.yaml
