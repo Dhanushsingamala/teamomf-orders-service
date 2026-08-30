@@ -6,3 +6,5 @@ dist/
 coverage/
 *.log
 .DS_Store
+# MkDocs local build output
+site/

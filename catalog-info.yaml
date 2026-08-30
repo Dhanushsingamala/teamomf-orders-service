@@ -10,6 +10,9 @@ metadata:
     # source-location, view-url and edit-url from the catalog location itself,
     # which is what makes "View Source" open the actual repository.
     github.com/project-slug: Dhanushsingamala/teamomf-orders-service
+    # TechDocs builds from mkdocs.yml at the root of this repository.
+    # 'dir:.' is relative to this catalog-info.yaml.
+    backstage.io/techdocs-ref: dir:.
   tags:
     - nodejs
     - express

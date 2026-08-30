@@ -1,0 +1,20 @@
+site_name: TEAMOMF Orders Service
+site_description: Order management service for the TEAMOMF platform
+
+repo_url: https://github.com/Dhanushsingamala/teamomf-orders-service
+edit_uri: edit/master/docs/
+
+nav:
+  - Overview: index.md
+  - Architecture: architecture.md
+  - API: api.md
+  - Development: development.md
+  - Operations: operations.md
+  - Decisions:
+      - 'ADR 001: In-memory runtime store': adr/001-orders-service-runtime-store.md
+
+# techdocs-core supplies the theme and the markdown extension set that
+# Backstage TechDocs expects (admonitions, tabs, highlighting, toc, ...), so
+# no extra markdown_extensions are declared here.
+plugins:
+  - techdocs-core
