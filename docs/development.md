@@ -99,6 +99,51 @@ A few conventions worth knowing:
 - **Add a test for the failure case,** not just the happy path. Most of the
   behaviour in this service is about correctly refusing invalid requests.
 
+## Continuous integration
+
+Every push to `master` and every pull request runs
+[`.github/workflows/ci.yml`](https://github.com/Dhanushsingamala/teamomf-orders-service/blob/master/.github/workflows/ci.yml).
+The run is visible on the **GitHub Actions** tab of this component in
+Backstage.
+
+| Job | What it does |
+|---|---|
+| **Test** | `npm ci`, `npm test`, then boots the real entry point and checks `/health` and `/openapi.yaml` respond |
+| **Validate OpenAPI** | Lints `openapi.yaml` with Redocly (pinned version) |
+| **Build TechDocs** | `mkdocs build --strict` with the same `mkdocs-techdocs-core` version used locally |
+| **Publish container image** | Builds the `Dockerfile` and pushes to GHCR. Runs only on `master`, only after the other three jobs pass |
+
+The three verification jobs run in parallel; publishing depends on all of them.
+Pull requests never publish an image.
+
+Run the same checks locally before pushing:
+
+```bash
+npm test
+npx --yes @redocly/cli@2.49.0 lint openapi.yaml
+mkdocs build --strict
+```
+
+## Container image
+
+`master` publishes to
+`ghcr.io/dhanushsingamala/teamomf-orders-service`, tagged `latest` and with
+the full commit SHA.
+
+```bash
+docker run --rm -p 4000:4000 ghcr.io/dhanushsingamala/teamomf-orders-service:latest
+```
+
+The image runs as the non-root `node` user and carries a `HEALTHCHECK` that
+polls `/health`. Only production dependencies, `src/` and `openapi.yaml` are
+included -- tests and documentation are excluded via `.dockerignore`.
+
+!!! warning "The image is still stateless"
+    Publishing an image is not a deployment, and it does not change the
+    runtime behaviour described in
+    [ADR 001](adr/001-orders-service-runtime-store.md). A container started
+    from this image holds its orders in memory and loses them when it stops.
+
 ## Documentation
 
 This documentation is built with MkDocs and published through Backstage

@@ -10,6 +10,12 @@ info:
   version: 1.0.0
   license:
     name: ISC
+    url: https://opensource.org/license/isc-license-txt
+
+# No endpoint on this service is authenticated. An empty root-level security
+# requirement states that explicitly, rather than implying a scheme that does
+# not exist. See docs/operations.md.
+security: []
 
 servers:
   - url: http://localhost:4000
